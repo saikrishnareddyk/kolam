@@ -1,0 +1,1204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Kolam / Muggu Studio — Traditional South Indian Art</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & Cinzel Decorative -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel+Decorative:wght@700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        sans: ['Inter', 'sans-serif'],
+                        display: ['Cinzel Decorative', 'serif'],
+                    },
+                    colors: {
+                        terracotta: '#7B2D26',
+                        oxblood: '#5C1E19',
+                        sandalwood: '#E6C280',
+                        gold: '#D4AF37',
+                        turmeric: '#F4C430',
+                        kumkum: '#C81D25',
+                        marigold: '#F28500',
+                        courtyard: '#1F1B18',
+                        panel: '#281E1A',
+                        panelBorder: '#4A332A',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        /* Custom Scrollbar for Sidebar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1A1310;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #5C3A2E;
+            border-radius: 9999px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #E6C280;
+        }
+
+        /* Canvas Touch & Cursors */
+        #kolam-canvas {
+            touch-action: none;
+            display: block;
+            width: 100%;
+            height: 100%;
+        }
+        .cursor-brush { cursor: crosshair; }
+        .cursor-fill { cursor: cell; }
+        .cursor-eraser { cursor: not-allowed; }
+        .cursor-eyedropper { cursor: copy; }
+
+        /* Ground surface CSS previews */
+        .bg-red-oxide {
+            background-color: #8C342B;
+            background-image: radial-gradient(circle at 50% 50%, rgba(180, 75, 60, 0.25) 0%, rgba(80, 22, 18, 0.65) 100%);
+        }
+        .bg-dark-slate {
+            background-color: #1E1D1B;
+            background-image: radial-gradient(circle at 50% 50%, rgba(52, 50, 46, 0.35) 0%, rgba(18, 17, 15, 0.85) 100%);
+        }
+        .bg-maroon {
+            background-color: #4A181F;
+            background-image: radial-gradient(circle at 50% 50%, rgba(110, 35, 45, 0.3) 0%, rgba(40, 10, 15, 0.75) 100%);
+        }
+        .bg-warm-paper {
+            background-color: #F4EAD5;
+            background-image: radial-gradient(circle at 50% 50%, rgba(255, 252, 245, 0.5) 0%, rgba(224, 208, 176, 0.6) 100%);
+        }
+
+        /* Custom Range Slider */
+        input[type="range"] {
+            -webkit-appearance: none;
+            background: #4A332A;
+            height: 6px;
+            border-radius: 9999px;
+        }
+        input[type="range"]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #E6C280;
+            border: 2px solid #281E1A;
+            cursor: pointer;
+            box-shadow: 0 1px 4px rgba(0,0,0,0.5);
+        }
+
+        /* Toast notification animation */
+        @keyframes fadeInOut {
+            0% { opacity: 0; transform: translateY(10px) translateX(-50%); }
+            15% { opacity: 1; transform: translateY(0) translateX(-50%); }
+            85% { opacity: 1; transform: translateY(0) translateX(-50%); }
+            100% { opacity: 0; transform: translateY(-6px) translateX(-50%); }
+        }
+        .toast-anim {
+            animation: fadeInOut 2.4s ease forwards;
+        }
+    </style>
+</head>
+<body class="bg-[#18120F] text-[#F5EFE6] font-sans h-screen flex flex-col overflow-hidden select-none">
+
+    <!-- Compact Header -->
+    <header class="h-14 shrink-0 bg-[#231915] border-b border-panelBorder px-3 sm:px-5 flex items-center justify-between shadow-md z-20">
+        <div class="flex items-center gap-2.5">
+            <!-- SVG Kolam Lotus Icon -->
+            <div class="w-8 h-8 rounded-full bg-terracotta border border-gold/60 flex items-center justify-center shadow-inner shrink-0" aria-hidden="true">
+                <svg class="w-5 h-5 text-sandalwood" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="2" fill="currentColor"/>
+                    <path d="M12 2c2.5 3.5 2.5 6.5 0 10-2.5-3.5-2.5-6.5 0-10z"/>
+                    <path d="M12 22c2.5-3.5 2.5-6.5 0-10-2.5 3.5-2.5 6.5 0 10z"/>
+                    <path d="M2 12c3.5-2.5 6.5-2.5 10 0-3.5 2.5-6.5 2.5-10 0z"/>
+                    <path d="M22 12c-3.5-2.5-6.5-2.5-10 0 3.5 2.5 6.5 2.5 10 0z"/>
+                </svg>
+            </div>
+            <div>
+                <h1 class="font-display text-sm sm:text-base tracking-wide text-sandalwood leading-tight">Kolam / Muggu Studio</h1>
+                <p class="text-[10px] text-[#B89F8B] hidden sm:block">Traditional South Indian Pulli, Sikku & Rangoli Art</p>
+            </div>
+        </div>
+
+        <!-- Quick Action Bar -->
+        <div class="flex items-center gap-1.5 sm:gap-2">
+            <button id="btn-undo" title="Undo (Ctrl+Z)" aria-label="Undo" class="px-2.5 py-1.5 rounded-lg bg-[#352620] hover:bg-[#4A332A] border border-panelBorder text-xs font-medium text-[#F5EFE6] transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-rotate-left"></i>
+                <span class="hidden md:inline">Undo</span>
+            </button>
+            <button id="btn-redo" title="Redo (Ctrl+Y)" aria-label="Redo" class="px-2.5 py-1.5 rounded-lg bg-[#352620] hover:bg-[#4A332A] border border-panelBorder text-xs font-medium text-[#F5EFE6] transition flex items-center gap-1.5 disabled:opacity-40 disabled:cursor-not-allowed">
+                <i class="fa-solid fa-rotate-right"></i>
+                <span class="hidden md:inline">Redo</span>
+            </button>
+            <button id="btn-clear" title="Sweep Floor (Clear Canvas)" aria-label="Sweep Floor and clear canvas" class="px-2.5 py-1.5 rounded-lg bg-[#4A201E] hover:bg-[#662B28] border border-terracotta text-xs font-medium text-[#F5EFE6] transition flex items-center gap-1.5">
+                <i class="fa-solid fa-broom"></i>
+                <span class="hidden sm:inline">Sweep Floor</span>
+            </button>
+            <button id="btn-save" title="Save as PNG" aria-label="Save artwork as PNG" class="px-3 py-1.5 rounded-lg bg-gradient-to-r from-[#C59B3B] to-[#E6C280] hover:brightness-110 text-[#231915] font-semibold text-xs shadow-sm transition flex items-center gap-1.5">
+                <i class="fa-solid fa-download"></i>
+                <span class="hidden sm:inline">Save PNG</span>
+            </button>
+            <!-- Mobile Sidebar Toggle -->
+            <button id="btn-toggle-sidebar" title="Toggle Tools" aria-label="Toggle tools panel" class="lg:hidden px-2.5 py-1.5 rounded-lg bg-[#352620] border border-panelBorder text-sandalwood text-xs">
+                <i class="fa-solid fa-sliders"></i>
+            </button>
+        </div>
+    </header>
+
+    <!-- Main Workspace -->
+    <div class="flex-1 flex flex-col lg:flex-row overflow-hidden relative">
+
+        <!-- Sidebar / Toolbar -->
+        <aside id="sidebar" aria-label="Drawing and Kolam controls" class="w-full lg:w-72 xl:w-80 shrink-0 bg-panel border-b lg:border-b-0 lg:border-r border-panelBorder overflow-y-auto p-3.5 sm:p-4 space-y-4 z-10 max-h-[44vh] lg:max-h-full transition-all">
+
+            <!-- 1. Drawing & Coloring Tools -->
+            <section class="space-y-2.5">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
+                    <i class="fa-solid fa-toolbox"></i> Tools
+                </h2>
+                <div class="grid grid-cols-4 gap-1.5" id="tool-group" role="group" aria-label="Drawing tools">
+                    <button data-tool="brush" title="Brush (B)" aria-label="Freehand Brush" class="tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-terracotta border border-gold text-white transition flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-paintbrush text-sm"></i>
+                        <span>Brush</span>
+                    </button>
+                    <button data-tool="fill" title="Paint Bucket / Fill (G)" aria-label="Paint Bucket Flood Fill" class="tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-fill-drip text-sm"></i>
+                        <span>Fill</span>
+                    </button>
+                    <button data-tool="eraser" title="Eraser (E)" aria-label="Eraser" class="tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-eraser text-sm"></i>
+                        <span>Eraser</span>
+                    </button>
+                    <button data-tool="eyedropper" title="Eyedropper (I)" aria-label="Eyedropper color picker" class="tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition flex flex-col items-center gap-1">
+                        <i class="fa-solid fa-eye-dropper text-sm"></i>
+                        <span>Pick</span>
+                    </button>
+                </div>
+
+                <!-- Brush / Eraser Width -->
+                <div class="pt-1">
+                    <div class="flex justify-between text-xs text-[#E0D3C5] mb-1.5">
+                        <span id="width-label">Brush Width</span>
+                        <span id="brush-width-val" class="text-sandalwood font-mono">4px</span>
+                    </div>
+                    <input id="brush-width" type="range" min="1.5" max="24" step="0.5" value="4" aria-label="Brush or eraser width" class="w-full">
+                </div>
+
+                <!-- Rice-Flour Texture -->
+                <label class="flex items-center justify-between text-xs text-[#E0D3C5] cursor-pointer">
+                    <span>Subtle Rice-Flour Grain</span>
+                    <input id="toggle-texture" type="checkbox" checked class="accent-gold w-4 h-4 rounded cursor-pointer">
+                </label>
+            </section>
+
+            <!-- 2. Rich Color Palettes -->
+            <section class="space-y-2.5 border-t border-panelBorder pt-3.5">
+                <div class="flex items-center justify-between">
+                    <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
+                        <i class="fa-solid fa-palette"></i> Rice Flour & Rangoli Colors
+                    </h2>
+                    <span id="active-color-hex" class="text-[10px] font-mono text-[#B89F8B]">#FFFFFF</span>
+                </div>
+
+                <!-- Traditional Pigment Swatches -->
+                <div class="grid grid-cols-6 gap-2" id="color-swatches" role="group" aria-label="Traditional color swatches">
+                    <button data-color="#FFFFFF" title="Rice Flour White" aria-label="Rice Flour White" class="swatch-btn w-7 h-7 rounded-full border-2 border-gold shadow ring-2 ring-gold/40 transition" style="background:#FFFFFF"></button>
+                    <button data-color="#F4C430" title="Turmeric Yellow" aria-label="Turmeric Yellow" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#F4C430"></button>
+                    <button data-color="#C81D25" title="Kumkum Red" aria-label="Kumkum Red" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#C81D25"></button>
+                    <button data-color="#E6C280" title="Sandalwood" aria-label="Sandalwood" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#E6C280"></button>
+                    <button data-color="#F28500" title="Marigold Orange" aria-label="Marigold Orange" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#F28500"></button>
+                    <button data-color="#008080" title="Peacock Blue" aria-label="Peacock Blue" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#008080"></button>
+                    <button data-color="#4CAF50" title="Parrot Green" aria-label="Parrot Green" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#4CAF50"></button>
+                    <button data-color="#E91E63" title="Magenta / Rani Pink" aria-label="Magenta / Rani Pink" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#E91E63"></button>
+                    <button data-color="#3F51B5" title="Indigo" aria-label="Indigo" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#3F51B5"></button>
+                    <button data-color="#7B1FA2" title="Purple" aria-label="Purple" class="swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition" style="background:#7B1FA2"></button>
+                    <label title="Custom Color Picker" aria-label="Custom color picker" class="col-span-2 h-7 rounded-full border border-dashed border-sandalwood hover:border-gold flex items-center justify-center gap-1 cursor-pointer bg-[#352620] text-[10px] text-sandalwood transition">
+                        <i class="fa-solid fa-plus text-[9px] pointer-events-none"></i>
+                        <span class="pointer-events-none">Custom</span>
+                        <input id="custom-color-picker" type="color" value="#FFFFFF" class="sr-only">
+                    </label>
+                </div>
+
+                <!-- Recent Colors Bar -->
+                <div class="flex items-center gap-2 pt-1">
+                    <span class="text-[10px] text-[#B89F8B] shrink-0">Recent:</span>
+                    <div id="recent-colors" class="flex items-center gap-1.5 flex-wrap"></div>
+                </div>
+            </section>
+
+            <!-- 3. Auto-Generate Sikku Kolam -->
+            <div class="bg-gradient-to-br from-[#3A241E] to-[#2B1B17] border border-gold/40 rounded-xl p-3 shadow-inner">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-semibold text-sandalwood uppercase tracking-wider flex items-center gap-1.5">
+                        <i class="fa-solid fa-wand-magic-sparkles text-gold"></i> Preset Generator
+                    </span>
+                </div>
+                <button id="btn-auto-sikku" aria-label="Auto-Generate Sikku Kolam loop" class="w-full py-2 px-3 rounded-lg bg-terracotta hover:bg-[#92362E] border border-gold/50 text-xs font-semibold text-[#FFF8EE] shadow transition flex items-center justify-center gap-2">
+                    <i class="fa-solid fa-infinity"></i> Auto-Generate Sikku Kolam
+                </button>
+                <p class="text-[10px] text-[#B89F8B] mt-1.5 text-center leading-snug">
+                    Creates closed symmetrical loops ready to color with the <strong>Fill</strong> tool.
+                </p>
+            </div>
+
+            <!-- 4. Pulli (Dot Grid) Controls -->
+            <section class="space-y-2.5 border-t border-panelBorder pt-3.5">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
+                    <i class="fa-solid fa-braille"></i> Canvas Mode & Pulli Grid
+                </h2>
+                <div class="grid grid-cols-3 gap-1.5" id="grid-size-group" role="group" aria-label="Pulli dot grid size">
+                    <button data-size="3" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">3×3</button>
+                    <button data-size="5" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition">5×5</button>
+                    <button data-size="7" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">7×7</button>
+                    <button data-size="9" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">9×9</button>
+                    <button data-size="11" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">11×11</button>
+                    <button data-size="0" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Freehand</button>
+                </div>
+
+                <!-- Grid Type -->
+                <div class="grid grid-cols-2 gap-1.5 pt-0.5" id="grid-type-group" role="group" aria-label="Pulli dot grid layout">
+                    <button data-type="square" class="grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition">
+                        Square Pulli
+                    </button>
+                    <button data-type="diamond" class="grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">
+                        Diamond / Rhombic
+                    </button>
+                </div>
+
+                <!-- Grid Toggles -->
+                <div class="flex flex-col gap-2 pt-1">
+                    <label class="flex items-center justify-between text-xs text-[#E0D3C5] cursor-pointer">
+                        <span>Show Dot Guides</span>
+                        <input id="toggle-dots" type="checkbox" checked class="accent-gold w-4 h-4 rounded cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between text-xs text-[#E0D3C5] cursor-pointer">
+                        <span>Snap Near Dots</span>
+                        <input id="toggle-snap" type="checkbox" class="accent-gold w-4 h-4 rounded cursor-pointer">
+                    </label>
+                    <label class="flex items-center justify-between text-xs text-[#E0D3C5] cursor-pointer">
+                        <span>Include Dots in Export</span>
+                        <input id="toggle-export-dots" type="checkbox" checked class="accent-gold w-4 h-4 rounded cursor-pointer">
+                    </label>
+                </div>
+            </section>
+
+            <!-- 5. Symmetry Modes -->
+            <section class="space-y-2.5 border-t border-panelBorder pt-3.5">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
+                    <i class="fa-solid fa-snowflake"></i> Symmetry Mode
+                </h2>
+                <div class="grid grid-cols-2 gap-1.5" id="symmetry-group" role="group" aria-label="Symmetry modes">
+                    <button data-sym="1" class="sym-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Freehand (1×)</button>
+                    <button data-sym="mirror-h" class="sym-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Mirror Horiz.</button>
+                    <button data-sym="mirror-v" class="sym-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Mirror Vert.</button>
+                    <button data-sym="4" class="sym-btn py-1.5 px-2 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition">4-Fold Turn</button>
+                    <button data-sym="8" class="sym-btn col-span-2 py-1.5 px-2 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">8-Fold Rotational (Octagonal)</button>
+                </div>
+                <label class="flex items-center justify-between text-xs text-[#E0D3C5] cursor-pointer pt-1">
+                    <span>Mirror Each Fold <span class="text-[10px] text-[#A89280]">(Flower / Pinwheel)</span></span>
+                    <input id="toggle-mirror-fold" type="checkbox" checked class="accent-gold w-4 h-4 rounded cursor-pointer">
+                </label>
+            </section>
+
+            <!-- 6. Ground Surface -->
+            <section class="space-y-2.5 border-t border-panelBorder pt-3.5 pb-2">
+                <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
+                    <i class="fa-solid fa-layer-group"></i> Courtyard Floor Surface
+                </h2>
+                <div class="grid grid-cols-2 gap-1.5" id="surface-group" role="group" aria-label="Courtyard floor surface">
+                    <button data-surface="red-oxide" class="surface-btn p-2 rounded-lg border-2 border-gold text-left transition flex items-center gap-2 bg-[#352620]">
+                        <span class="w-5 h-5 rounded-full bg-red-oxide border border-white/30 shrink-0"></span>
+                        <span class="text-[11px] font-medium leading-tight">Red Oxide</span>
+                    </button>
+                    <button data-surface="dark-slate" class="surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]">
+                        <span class="w-5 h-5 rounded-full bg-dark-slate border border-white/30 shrink-0"></span>
+                        <span class="text-[11px] font-medium leading-tight">Dark Slate</span>
+                    </button>
+                    <button data-surface="maroon" class="surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]">
+                        <span class="w-5 h-5 rounded-full bg-maroon border border-white/30 shrink-0"></span>
+                        <span class="text-[11px] font-medium leading-tight">Courtyard Maroon</span>
+                    </button>
+                    <button data-surface="warm-paper" class="surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]">
+                        <span class="w-5 h-5 rounded-full bg-warm-paper border border-black/20 shrink-0"></span>
+                        <span class="text-[11px] font-medium leading-tight">Warm Paper</span>
+                    </button>
+                </div>
+            </section>
+        </aside>
+
+        <!-- Canvas Area -->
+        <main class="flex-1 relative flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-[#140F0D] overflow-hidden">
+            <div id="canvas-wrapper" class="relative w-full h-full max-w-[780px] max-h-[780px] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-red-oxide flex items-center justify-center">
+                <canvas id="kolam-canvas" class="cursor-brush" aria-label="Interactive Kolam drawing canvas"></canvas>
+
+                <!-- Corner Badge -->
+                <div class="pointer-events-none absolute bottom-2.5 right-3 text-[10px] tracking-wider uppercase text-white/45 font-medium" id="canvas-status-badge">
+                    Brush • 5×5 Square • 4-Fold
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Custom Non-Blocking Toast Message -->
+    <div id="toast-container" class="fixed bottom-5 left-1/2 -translate-x-1/2 z-50 pointer-events-none" role="status" aria-live="polite"></div>
+
+    <script>
+        /**
+         * Kolam / Muggu Studio
+         * Uses a dedicated offscreen artwork canvas (ART_SIZE x ART_SIZE) so that
+         * Paint Bucket / Flood Fill, Eraser, Eyedropper, Symmetry, and Undo/Redo
+         * stay crisp, fast, and independent of courtyard floor surfaces & Pulli dots.
+         */
+        (() => {
+            // --- Constants ---
+            const ART_SIZE = 900; // Fixed internal square resolution for crisp painting & flood fill
+            const MAX_HISTORY = 25;
+
+            // --- DOM Elements ---
+            const canvas = document.getElementById('kolam-canvas');
+            const ctx = canvas.getContext('2d');
+            const wrapper = document.getElementById('canvas-wrapper');
+            const statusBadge = document.getElementById('canvas-status-badge');
+            const sidebar = document.getElementById('sidebar');
+
+            // Offscreen artwork layer (transparent background, holds all strokes & fills)
+            const artCanvas = document.createElement('canvas');
+            artCanvas.width = ART_SIZE;
+            artCanvas.height = ART_SIZE;
+            const artCtx = artCanvas.getContext('2d', { willReadFrequently: true });
+
+            const btnUndo = document.getElementById('btn-undo');
+            const btnRedo = document.getElementById('btn-redo');
+            const btnClear = document.getElementById('btn-clear');
+            const btnSave = document.getElementById('btn-save');
+            const btnAutoSikku = document.getElementById('btn-auto-sikku');
+            const btnToggleSidebar = document.getElementById('btn-toggle-sidebar');
+
+            const toggleDots = document.getElementById('toggle-dots');
+            const toggleSnap = document.getElementById('toggle-snap');
+            const toggleExportDots = document.getElementById('toggle-export-dots');
+            const toggleMirrorFold = document.getElementById('toggle-mirror-fold');
+            const toggleTexture = document.getElementById('toggle-texture');
+            const brushWidthInput = document.getElementById('brush-width');
+            const brushWidthVal = document.getElementById('brush-width-val');
+            const widthLabel = document.getElementById('width-label');
+            const customColorPicker = document.getElementById('custom-color-picker');
+            const activeColorHex = document.getElementById('active-color-hex');
+            const recentColorsEl = document.getElementById('recent-colors');
+
+            // --- Application State ---
+            const state = {
+                tool: 'brush',        // 'brush' | 'fill' | 'eraser' | 'eyedropper'
+                gridSize: 5,          // 0 = Freehand, else 3, 5, 7, 9, 11
+                gridType: 'square',   // 'square' | 'diamond'
+                showDots: true,
+                snapToDots: false,
+                exportDots: true,
+                symmetry: '4',        // '1' | 'mirror-h' | 'mirror-v' | '4' | '8'
+                mirrorEachFold: true,
+                color: '#FFFFFF',
+                recentColors: ['#FFFFFF', '#F4C430', '#C81D25', '#008080', '#E91E63'],
+                lineWidth: 4,
+                texture: true,
+                surface: 'red-oxide',
+
+                // Drawing / history state
+                isDrawing: false,
+                lastPoint: null,
+                undoStack: [],        // Array of ImageData snapshots
+                redoStack: [],
+
+                // Display canvas metrics
+                width: 600,
+                height: 600,
+                dpr: Math.min(window.devicePixelRatio || 1, 2),
+                dots: []              // Cached Pulli dot coordinates in display pixels
+            };
+
+            const SURFACES = {
+                'red-oxide': {
+                    bg: '#8C342B',
+                    glow: 'rgba(180, 75, 60, 0.28)',
+                    vignette: 'rgba(65, 18, 14, 0.65)',
+                    dotColor: 'rgba(255, 248, 232, 0.85)',
+                    dotHalo: 'rgba(0, 0, 0, 0.25)'
+                },
+                'dark-slate': {
+                    bg: '#1E1D1B',
+                    glow: 'rgba(62, 58, 52, 0.35)',
+                    vignette: 'rgba(12, 11, 10, 0.85)',
+                    dotColor: 'rgba(235, 228, 212, 0.8)',
+                    dotHalo: 'rgba(0, 0, 0, 0.4)'
+                },
+                'maroon': {
+                    bg: '#4A181F',
+                    glow: 'rgba(120, 38, 48, 0.32)',
+                    vignette: 'rgba(32, 8, 12, 0.78)',
+                    dotColor: 'rgba(255, 240, 220, 0.85)',
+                    dotHalo: 'rgba(0, 0, 0, 0.35)'
+                },
+                'warm-paper': {
+                    bg: '#F4EAD5',
+                    glow: 'rgba(255, 252, 245, 0.55)',
+                    vignette: 'rgba(212, 192, 155, 0.55)',
+                    dotColor: 'rgba(92, 30, 25, 0.65)',
+                    dotHalo: 'rgba(255, 255, 255, 0.4)'
+                }
+            };
+
+            // --- Utility: Toast Notification ---
+            function showToast(message) {
+                const container = document.getElementById('toast-container');
+                const toast = document.createElement('div');
+                toast.className = 'toast-anim bg-[#281E1A]/95 text-sandalwood border border-gold/50 px-4 py-2 rounded-full text-xs font-medium shadow-xl whitespace-nowrap';
+                toast.textContent = message;
+                container.appendChild(toast);
+                setTimeout(() => toast.remove(), 2500);
+            }
+
+            // --- Utility: Color Helpers ---
+            function hexToRgba(hex) {
+                const clean = hex.replace('#', '');
+                const r = parseInt(clean.substring(0, 2), 16);
+                const g = parseInt(clean.substring(2, 4), 16);
+                const b = parseInt(clean.substring(4, 6), 16);
+                return [r, g, b, 255];
+            }
+
+            function rgbaToHex(r, g, b) {
+                return '#' + [r, g, b].map(v => v.toString(16).padStart(2, '0')).join('').toUpperCase();
+            }
+
+            function setActiveColor(hex, updateRecent = true) {
+                state.color = hex.toUpperCase();
+                activeColorHex.textContent = state.color;
+                customColorPicker.value = state.color;
+
+                // Highlight swatch if matching
+                document.querySelectorAll('.swatch-btn').forEach(b => {
+                    const isMatch = b.dataset.color.toUpperCase() === state.color;
+                    b.className = isMatch
+                        ? 'swatch-btn w-7 h-7 rounded-full border-2 border-gold shadow ring-2 ring-gold/40 transition'
+                        : 'swatch-btn w-7 h-7 rounded-full border-2 border-transparent hover:border-sandalwood shadow transition';
+                });
+
+                if (updateRecent) {
+                    state.recentColors = [state.color, ...state.recentColors.filter(c => c !== state.color)].slice(0, 7);
+                    renderRecentColors();
+                }
+            }
+
+            function renderRecentColors() {
+                recentColorsEl.innerHTML = '';
+                state.recentColors.forEach(hex => {
+                    const btn = document.createElement('button');
+                    btn.className = `w-5 h-5 rounded-full border ${hex === state.color ? 'border-gold ring-1 ring-gold/60' : 'border-white/30 hover:border-sandalwood'} shadow transition`;
+                    btn.style.background = hex;
+                    btn.title = `Recent: ${hex}`;
+                    btn.setAttribute('aria-label', `Select recent color ${hex}`);
+                    btn.addEventListener('click', () => setActiveColor(hex, false));
+                    recentColorsEl.appendChild(btn);
+                });
+            }
+
+            // --- History Management (Undo / Redo) ---
+            function saveSnapshot() {
+                const snap = artCtx.getImageData(0, 0, ART_SIZE, ART_SIZE);
+                state.undoStack.push(snap);
+                if (state.undoStack.length > MAX_HISTORY) {
+                    state.undoStack.shift();
+                }
+                state.redoStack = [];
+                updateUIState();
+            }
+
+            function undo() {
+                if (state.undoStack.length === 0) return;
+                const current = artCtx.getImageData(0, 0, ART_SIZE, ART_SIZE);
+                state.redoStack.push(current);
+                const prev = state.undoStack.pop();
+                artCtx.putImageData(prev, 0, 0);
+                render();
+                updateUIState();
+            }
+
+            function redo() {
+                if (state.redoStack.length === 0) return;
+                const current = artCtx.getImageData(0, 0, ART_SIZE, ART_SIZE);
+                state.undoStack.push(current);
+                const next = state.redoStack.pop();
+                artCtx.putImageData(next, 0, 0);
+                render();
+                updateUIState();
+            }
+
+            function clearCanvas() {
+                saveSnapshot();
+                artCtx.clearRect(0, 0, ART_SIZE, ART_SIZE);
+                render();
+                updateUIState();
+                showToast('Floor swept clean.');
+            }
+
+            // --- UI State Updates ---
+            function updateUIState() {
+                const toolNames = {
+                    'brush': 'Brush',
+                    'fill': 'Fill',
+                    'eraser': 'Eraser',
+                    'eyedropper': 'Pick'
+                };
+                const gridLabel = state.gridSize === 0 ? 'Freehand' : `${state.gridSize}×${state.gridSize} ${state.gridType === 'square' ? 'Square' : 'Diamond'}`;
+                const symNames = {
+                    '1': '1×',
+                    'mirror-h': 'Mirror H',
+                    'mirror-v': 'Mirror V',
+                    '4': '4-Fold',
+                    '8': '8-Fold'
+                };
+                statusBadge.textContent = `${toolNames[state.tool]} • ${gridLabel} • ${symNames[state.symmetry]}`;
+                statusBadge.className = `pointer-events-none absolute bottom-2.5 right-3 text-[10px] tracking-wider uppercase font-medium ${state.surface === 'warm-paper' ? 'text-[#5C1E19]/60' : 'text-white/45'}`;
+
+                canvas.className = `cursor-${state.tool}`;
+                widthLabel.textContent = state.tool === 'eraser' ? 'Eraser Size' : 'Brush Width';
+
+                btnUndo.disabled = state.undoStack.length === 0;
+                btnRedo.disabled = state.redoStack.length === 0;
+            }
+
+            // --- Canvas Sizing & Pulli Grid Calculation ---
+            function resizeCanvas() {
+                const rect = wrapper.getBoundingClientRect();
+                state.width = Math.max(200, Math.floor(rect.width));
+                state.height = Math.max(200, Math.floor(rect.height));
+                state.dpr = Math.min(window.devicePixelRatio || 1, 2);
+
+                canvas.width = state.width * state.dpr;
+                canvas.height = state.height * state.dpr;
+                canvas.style.width = `${state.width}px`;
+                canvas.style.height = `${state.height}px`;
+
+                computePulliGrid();
+                render();
+            }
+
+            function computePulliGrid() {
+                state.dots = [];
+                if (state.gridSize === 0) return;
+
+                const n = state.gridSize;
+                const cx = state.width / 2;
+                const cy = state.height / 2;
+                const minDim = Math.min(state.width, state.height);
+                const padding = minDim * 0.14;
+                const usable = minDim - padding * 2;
+                const step = n > 1 ? usable / (n - 1) : 0;
+
+                if (state.gridType === 'square') {
+                    for (let r = 0; r < n; r++) {
+                        for (let c = 0; c < n; c++) {
+                            state.dots.push({
+                                x: cx + (c - (n - 1) / 2) * step,
+                                y: cy + (r - (n - 1) / 2) * step
+                            });
+                        }
+                    }
+                } else {
+                    const half = Math.floor(n / 2);
+                    const vStep = step * 0.92;
+                    for (let r = -half; r <= half; r++) {
+                        const rowCols = Math.max(1, n - Math.abs(r) * 2);
+                        for (let c = 0; c < rowCols; c++) {
+                            state.dots.push({
+                                x: cx + (c - (rowCols - 1) / 2) * step,
+                                y: cy + r * vStep
+                            });
+                        }
+                    }
+                }
+            }
+
+            // Convert pointer event to ART_SIZE coordinates (0..ART_SIZE)
+            function getArtPos(e) {
+                const rect = canvas.getBoundingClientRect();
+                const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+                const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+                let dx = clientX - rect.left;
+                let dy = clientY - rect.top;
+
+                if (state.snapToDots && state.dots.length > 0 && state.tool === 'brush') {
+                    const snapThreshold = Math.max(12, Math.min(state.width, state.height) * 0.032);
+                    let closest = null;
+                    let minDist = snapThreshold;
+                    for (const d of state.dots) {
+                        const dist = Math.hypot(dx - d.x, dy - d.y);
+                        if (dist < minDist) {
+                            minDist = dist;
+                            closest = d;
+                        }
+                    }
+                    if (closest) {
+                        dx = closest.x;
+                        dy = closest.y;
+                    }
+                }
+
+                // Map display square onto ART_SIZE x ART_SIZE centered
+                const minDim = Math.min(state.width, state.height);
+                const offsetX = (state.width - minDim) / 2;
+                const offsetY = (state.height - minDim) / 2;
+                return {
+                    x: ((dx - offsetX) / minDim) * ART_SIZE,
+                    y: ((dy - offsetY) / minDim) * ART_SIZE
+                };
+            }
+
+            // --- Symmetry Transform Generator ---
+            function getSymmetryPoints(pt) {
+                const cx = ART_SIZE / 2;
+                const cy = ART_SIZE / 2;
+                const rx = pt.x - cx;
+                const ry = pt.y - cy;
+                const results = [];
+
+                const sym = state.symmetry;
+                if (sym === '1') {
+                    results.push({ x: pt.x, y: pt.y });
+                } else if (sym === 'mirror-h') {
+                    results.push({ x: cx + rx, y: cy + ry });
+                    results.push({ x: cx - rx, y: cy + ry });
+                } else if (sym === 'mirror-v') {
+                    results.push({ x: cx + rx, y: cy + ry });
+                    results.push({ x: cx + rx, y: cy - ry });
+                } else if (sym === '4' || sym === '8') {
+                    const folds = parseInt(sym, 10);
+                    const angleStep = (Math.PI * 2) / folds;
+                    for (let i = 0; i < folds; i++) {
+                        const a = i * angleStep;
+                        const cos = Math.cos(a);
+                        const sin = Math.sin(a);
+                        results.push({
+                            x: cx + (rx * cos - ry * sin),
+                            y: cy + (rx * sin + ry * cos)
+                        });
+                        if (state.mirrorEachFold) {
+                            results.push({
+                                x: cx + (-rx * cos - ry * sin),
+                                y: cy + (-rx * sin + ry * cos)
+                            });
+                        }
+                    }
+                }
+                return results;
+            }
+
+            // --- Drawing on Offscreen Art Layer ---
+            function drawSegmentOnArt(p1, p2) {
+                const cx = ART_SIZE / 2;
+                const cy = ART_SIZE / 2;
+                const isEraser = state.tool === 'eraser';
+                const strokeW = state.lineWidth * (ART_SIZE / 600);
+
+                const drawLine = () => {
+                    artCtx.beginPath();
+                    artCtx.moveTo(p1.x - cx, p1.y - cy);
+                    artCtx.lineTo(p2.x - cx, p2.y - cy);
+                    artCtx.lineCap = 'round';
+                    artCtx.lineJoin = 'round';
+
+                    if (isEraser) {
+                        artCtx.globalCompositeOperation = 'destination-out';
+                        artCtx.strokeStyle = 'rgba(0,0,0,1)';
+                        artCtx.lineWidth = strokeW * 2.2;
+                        artCtx.shadowBlur = 0;
+                        artCtx.stroke();
+                    } else {
+                        artCtx.globalCompositeOperation = 'source-over';
+                        artCtx.strokeStyle = state.color;
+                        artCtx.lineWidth = strokeW;
+                        if (state.texture) {
+                            artCtx.shadowColor = state.color;
+                            artCtx.shadowBlur = Math.max(0.8, strokeW * 0.25);
+                        } else {
+                            artCtx.shadowBlur = 0;
+                        }
+                        artCtx.stroke();
+
+                        // Subtle rice-flour grain pass
+                        if (state.texture) {
+                            artCtx.save();
+                            artCtx.globalAlpha = 0.25;
+                            artCtx.setLineDash([1.5, 4.5]);
+                            artCtx.lineWidth = Math.max(1, strokeW * 0.52);
+                            artCtx.stroke();
+                            artCtx.restore();
+                        }
+                    }
+                };
+
+                artCtx.save();
+                artCtx.translate(cx, cy);
+
+                const sym = state.symmetry;
+                if (sym === '1') {
+                    drawLine();
+                } else if (sym === 'mirror-h') {
+                    drawLine();
+                    artCtx.scale(-1, 1);
+                    drawLine();
+                } else if (sym === 'mirror-v') {
+                    drawLine();
+                    artCtx.scale(1, -1);
+                    drawLine();
+                } else if (sym === '4' || sym === '8') {
+                    const folds = parseInt(sym, 10);
+                    const angleStep = (Math.PI * 2) / folds;
+                    for (let i = 0; i < folds; i++) {
+                        artCtx.save();
+                        artCtx.rotate(i * angleStep);
+                        drawLine();
+                        if (state.mirrorEachFold) {
+                            artCtx.scale(-1, 1);
+                            drawLine();
+                        }
+                        artCtx.restore();
+                    }
+                }
+                artCtx.restore();
+            }
+
+            // --- Fast Scanline Flood Fill (works with Symmetry!) ---
+            function floodFillAt(artPt) {
+                const startPoints = getSymmetryPoints(artPt);
+                const imgData = artCtx.getImageData(0, 0, ART_SIZE, ART_SIZE);
+                const data = imgData.data;
+                const fillRgba = hexToRgba(state.color);
+                const tolerance = 38;
+
+                const matchColor = (idx, tr, tg, tb, ta) => {
+                    return Math.abs(data[idx] - tr) <= tolerance &&
+                           Math.abs(data[idx + 1] - tg) <= tolerance &&
+                           Math.abs(data[idx + 2] - tb) <= tolerance &&
+                           Math.abs(data[idx + 3] - ta) <= tolerance;
+                };
+
+                const fillSingle = (sx, sy) => {
+                    const x0 = Math.round(sx);
+                    const y0 = Math.round(sy);
+                    if (x0 < 0 || x0 >= ART_SIZE || y0 < 0 || y0 >= ART_SIZE) return;
+
+                    const startIdx = (y0 * ART_SIZE + x0) * 4;
+                    const tr = data[startIdx];
+                    const tg = data[startIdx + 1];
+                    const tb = data[startIdx + 2];
+                    const ta = data[startIdx + 3];
+
+                    // Avoid infinite loop if already same color
+                    if (Math.abs(tr - fillRgba[0]) <= 6 &&
+                        Math.abs(tg - fillRgba[1]) <= 6 &&
+                        Math.abs(tb - fillRgba[2]) <= 6 &&
+                        Math.abs(ta - fillRgba[3]) <= 6) return;
+
+                    const stack = [[x0, y0]];
+                    const visited = new Uint8Array(ART_SIZE * ART_SIZE);
+
+                    while (stack.length > 0) {
+                        let [x, y] = stack.pop();
+                        let pos = y * ART_SIZE + x;
+                        while (y >= 0 && matchColor(pos * 4, tr, tg, tb, ta) && !visited[pos]) {
+                            y--;
+                            pos -= ART_SIZE;
+                        }
+                        pos += ART_SIZE;
+                        y++;
+
+                        let reachLeft = false;
+                        let reachRight = false;
+
+                        while (y < ART_SIZE && matchColor(pos * 4, tr, tg, tb, ta) && !visited[pos]) {
+                            visited[pos] = 1;
+                            const idx = pos * 4;
+                            data[idx] = fillRgba[0];
+                            data[idx + 1] = fillRgba[1];
+                            data[idx + 2] = fillRgba[2];
+                            data[idx + 3] = fillRgba[3];
+
+                            if (x > 0) {
+                                if (matchColor((pos - 1) * 4, tr, tg, tb, ta) && !visited[pos - 1]) {
+                                    if (!reachLeft) {
+                                        stack.push([x - 1, y]);
+                                        reachLeft = true;
+                                    }
+                                } else if (reachLeft) {
+                                    reachLeft = false;
+                                }
+                            }
+
+                            if (x < ART_SIZE - 1) {
+                                if (matchColor((pos + 1) * 4, tr, tg, tb, ta) && !visited[pos + 1]) {
+                                    if (!reachRight) {
+                                        stack.push([x + 1, y]);
+                                        reachRight = true;
+                                    }
+                                } else if (reachRight) {
+                                    reachRight = false;
+                                }
+                            }
+
+                            y++;
+                            pos += ART_SIZE;
+                        }
+                    }
+                };
+
+                startPoints.forEach(pt => fillSingle(pt.x, pt.y));
+                artCtx.putImageData(imgData, 0, 0);
+                render();
+            }
+
+            // --- Eyedropper ---
+            function pickColorAt(artPt) {
+                const x = Math.max(0, Math.min(ART_SIZE - 1, Math.round(artPt.x)));
+                const y = Math.max(0, Math.min(ART_SIZE - 1, Math.round(artPt.y)));
+                const pixel = artCtx.getImageData(x, y, 1, 1).data;
+                if (pixel[3] < 20) {
+                    // Transparent pixel — sample surface base color
+                    setActiveColor(SURFACES[state.surface].bg);
+                    showToast('Picked floor surface color');
+                } else {
+                    const hex = rgbaToHex(pixel[0], pixel[1], pixel[2]);
+                    setActiveColor(hex);
+                    showToast(`Picked ${hex}`);
+                }
+                // Auto-switch back to brush for convenience
+                selectTool('brush');
+            }
+
+            // --- Rendering Display Canvas ---
+            function drawBackground(targetCtx, w, h) {
+                const s = SURFACES[state.surface];
+                targetCtx.fillStyle = s.bg;
+                targetCtx.fillRect(0, 0, w, h);
+
+                const grad = targetCtx.createRadialGradient(w / 2, h / 2, w * 0.05, w / 2, h / 2, w * 0.72);
+                grad.addColorStop(0, s.glow);
+                grad.addColorStop(1, s.vignette);
+                targetCtx.fillStyle = grad;
+                targetCtx.fillRect(0, 0, w, h);
+            }
+
+            function drawPulliDots(targetCtx, w, h) {
+                if (state.gridSize === 0 || state.dots.length === 0) return;
+                const s = SURFACES[state.surface];
+                const radius = Math.max(2.6, Math.min(4.8, Math.min(w, h) * 0.0072));
+
+                targetCtx.save();
+                for (const d of state.dots) {
+                    targetCtx.beginPath();
+                    targetCtx.arc(d.x, d.y, radius + 1.5, 0, Math.PI * 2);
+                    targetCtx.fillStyle = s.dotHalo;
+                    targetCtx.fill();
+
+                    targetCtx.beginPath();
+                    targetCtx.arc(d.x, d.y, radius, 0, Math.PI * 2);
+                    targetCtx.fillStyle = s.dotColor;
+                    targetCtx.fill();
+                }
+                targetCtx.restore();
+            }
+
+            function render(targetCtx = ctx, w = state.width, h = state.height, includeDots = state.showDots, applyDpr = true) {
+                targetCtx.save();
+                if (applyDpr) {
+                    targetCtx.setTransform(state.dpr, 0, 0, state.dpr, 0, 0);
+                }
+
+                drawBackground(targetCtx, w, h);
+
+                // Composite offscreen artwork layer centered & crisp
+                const minDim = Math.min(w, h);
+                const offsetX = (w - minDim) / 2;
+                const offsetY = (h - minDim) / 2;
+                targetCtx.drawImage(artCanvas, offsetX, offsetY, minDim, minDim);
+
+                if (includeDots) {
+                    drawPulliDots(targetCtx, w, h);
+                }
+
+                targetCtx.restore();
+            }
+
+            // --- Procedural Sikku Kolam Generator ---
+            function generateSikkuKolam() {
+                saveSnapshot();
+                const cx = ART_SIZE / 2;
+                const cy = ART_SIZE / 2;
+                const effectiveGrid = state.gridSize === 0 ? 5 : state.gridSize;
+                const usable = ART_SIZE * 0.72;
+                const step = effectiveGrid > 1 ? usable / (effectiveGrid - 1) : ART_SIZE * 0.2;
+                const loopRadius = step * 0.48;
+                const petalCount = effectiveGrid >= 9 ? 3 : (effectiveGrid >= 5 ? 2 : 1);
+                const lineW = Math.max(3.5, state.lineWidth * (ART_SIZE / 600));
+
+                const drawClosedWave = (radius, amp, freq, folds, color) => {
+                    artCtx.save();
+                    artCtx.translate(cx, cy);
+                    artCtx.beginPath();
+                    const totalSegs = 180;
+                    for (let i = 0; i <= totalSegs; i++) {
+                        const t = (i / totalSegs) * Math.PI * 2;
+                        const r = radius + Math.sin(t * freq) * amp;
+                        const x = Math.cos(t) * r;
+                        const y = Math.sin(t) * r;
+                        if (i === 0) artCtx.moveTo(x, y);
+                        else artCtx.lineTo(x, y);
+                    }
+                    artCtx.closePath();
+                    artCtx.globalCompositeOperation = 'source-over';
+                    artCtx.strokeStyle = color;
+                    artCtx.lineWidth = lineW;
+                    artCtx.lineCap = 'round';
+                    artCtx.lineJoin = 'round';
+                    artCtx.shadowBlur = 0; // Crisp edges for clean Flood Fill!
+                    artCtx.stroke();
+                    artCtx.restore();
+                };
+
+                for (let layer = petalCount; layer >= 1; layer--) {
+                    const r = layer * step * 0.85;
+                    const freq = state.gridType === 'diamond' ? 4 * layer : 8;
+                    const col = layer === petalCount ? '#FFFFFF' : state.color;
+                    drawClosedWave(r, loopRadius * 0.5, freq, 8, col);
+                }
+
+                // Inner center star loop
+                const centerCol = state.surface === 'warm-paper' ? '#C81D25' : '#F4C430';
+                drawClosedWave(step * 0.38, step * 0.14, 8, 8, centerCol);
+
+                render();
+                updateUIState();
+                showToast('Generated Sikku Kolam! Try the Fill tool inside loops.');
+            }
+
+            // --- Pointer & Touch Events ---
+            function handlePointerDown(e) {
+                if (e.cancelable) e.preventDefault();
+                const pt = getArtPos(e);
+
+                if (state.tool === 'eyedropper') {
+                    pickColorAt(pt);
+                    return;
+                }
+
+                if (state.tool === 'fill') {
+                    saveSnapshot();
+                    floodFillAt(pt);
+                    return;
+                }
+
+                // Brush or Eraser
+                saveSnapshot();
+                state.isDrawing = true;
+                state.lastPoint = pt;
+                drawSegmentOnArt(pt, { x: pt.x + 0.1, y: pt.y + 0.1 });
+                render();
+            }
+
+            function handlePointerMove(e) {
+                if (!state.isDrawing || !state.lastPoint) return;
+                if (e.cancelable) e.preventDefault();
+
+                const pt = getArtPos(e);
+                if (Math.hypot(pt.x - state.lastPoint.x, pt.y - state.lastPoint.y) > 0.8) {
+                    drawSegmentOnArt(state.lastPoint, pt);
+                    state.lastPoint = pt;
+                    render();
+                }
+            }
+
+            function handlePointerUp(e) {
+                if (!state.isDrawing) return;
+                if (e && e.cancelable) e.preventDefault();
+                state.isDrawing = false;
+                state.lastPoint = null;
+            }
+
+            canvas.addEventListener('mousedown', handlePointerDown);
+            canvas.addEventListener('mousemove', handlePointerMove);
+            window.addEventListener('mouseup', handlePointerUp);
+
+            canvas.addEventListener('touchstart', handlePointerDown, { passive: false });
+            canvas.addEventListener('touchmove', handlePointerMove, { passive: false });
+            canvas.addEventListener('touchend', handlePointerUp, { passive: false });
+            canvas.addEventListener('touchcancel', handlePointerUp, { passive: false });
+
+            // --- Export High-Res PNG ---
+            function saveAsPNG() {
+                const exportSize = 1200;
+                const offscreen = document.createElement('canvas');
+                offscreen.width = exportSize;
+                offscreen.height = exportSize;
+                const oCtx = offscreen.getContext('2d');
+
+                const prevW = state.width;
+                const prevH = state.height;
+                state.width = exportSize;
+                state.height = exportSize;
+                computePulliGrid();
+
+                render(oCtx, exportSize, exportSize, state.exportDots, false);
+
+                state.width = prevW;
+                state.height = prevH;
+                computePulliGrid();
+
+                const link = document.createElement('a');
+                link.download = `kolam-muggu-${Date.now()}.png`;
+                link.href = offscreen.toDataURL('image/png');
+                link.click();
+                showToast('Saved high-res Kolam PNG!');
+            }
+
+            // --- Tool Selection Helper ---
+            function selectTool(toolName) {
+                state.tool = toolName;
+                document.querySelectorAll('.tool-btn').forEach(b => {
+                    b.className = b.dataset.tool === toolName
+                        ? 'tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-terracotta border border-gold text-white transition flex flex-col items-center gap-1'
+                        : 'tool-btn py-2 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition flex flex-col items-center gap-1';
+                });
+                updateUIState();
+            }
+
+            // --- Bind Controls ---
+            document.querySelectorAll('.tool-btn').forEach(btn => {
+                btn.addEventListener('click', () => selectTool(btn.dataset.tool));
+            });
+
+            document.querySelectorAll('.grid-size-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.gridSize = parseInt(btn.dataset.size, 10);
+                    document.querySelectorAll('.grid-size-btn').forEach(b => {
+                        b.className = b === btn
+                            ? 'grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition'
+                            : 'grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition';
+                    });
+                    computePulliGrid();
+                    render();
+                    updateUIState();
+                });
+            });
+
+            document.querySelectorAll('.grid-type-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.gridType = btn.dataset.type;
+                    document.querySelectorAll('.grid-type-btn').forEach(b => {
+                        b.className = b === btn
+                            ? 'grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition'
+                            : 'grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition';
+                    });
+                    computePulliGrid();
+                    render();
+                    updateUIState();
+                });
+            });
+
+            document.querySelectorAll('.sym-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.symmetry = btn.dataset.sym;
+                    document.querySelectorAll('.sym-btn').forEach(b => {
+                        const span = b.dataset.sym === '8' ? 'col-span-2 ' : '';
+                        b.className = b === btn
+                            ? `sym-btn ${span}py-1.5 px-2 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition`
+                            : `sym-btn ${span}py-1.5 px-2 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition`;
+                    });
+                    updateUIState();
+                });
+            });
+
+            document.querySelectorAll('.swatch-btn').forEach(btn => {
+                btn.addEventListener('click', () => setActiveColor(btn.dataset.color));
+            });
+
+            customColorPicker.addEventListener('input', (e) => setActiveColor(e.target.value));
+
+            document.querySelectorAll('.surface-btn').forEach(btn => {
+                btn.addEventListener('click', () => {
+                    state.surface = btn.dataset.surface;
+                    wrapper.className = `relative w-full h-full max-w-[780px] max-h-[780px] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-${state.surface} flex items-center justify-center`;
+                    document.querySelectorAll('.surface-btn').forEach(b => {
+                        b.className = b === btn
+                            ? 'surface-btn p-2 rounded-lg border-2 border-gold text-left transition flex items-center gap-2 bg-[#352620]'
+                            : 'surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]';
+                    });
+                    render();
+                    updateUIState();
+                });
+            });
+
+            toggleDots.addEventListener('change', (e) => { state.showDots = e.target.checked; render(); });
+            toggleSnap.addEventListener('change', (e) => { state.snapToDots = e.target.checked; });
+            toggleExportDots.addEventListener('change', (e) => { state.exportDots = e.target.checked; });
+            toggleMirrorFold.addEventListener('change', (e) => { state.mirrorEachFold = e.target.checked; });
+            toggleTexture.addEventListener('change', (e) => { state.texture = e.target.checked; });
+            brushWidthInput.addEventListener('input', (e) => {
+                state.lineWidth = parseFloat(e.target.value);
+                brushWidthVal.textContent = `${state.lineWidth}px`;
+            });
+
+            btnUndo.addEventListener('click', undo);
+            btnRedo.addEventListener('click', redo);
+            btnClear.addEventListener('click', clearCanvas);
+            btnSave.addEventListener('click', saveAsPNG);
+            btnAutoSikku.addEventListener('click', generateSikkuKolam);
+            btnToggleSidebar.addEventListener('click', () => {
+                sidebar.classList.toggle('hidden');
+                setTimeout(resizeCanvas, 50);
+            });
+
+            // Keyboard Shortcuts
+            window.addEventListener('keydown', (e) => {
+                if (e.target.tagName === 'INPUT') return;
+                const key = e.key.toLowerCase();
+                if ((e.ctrlKey || e.metaKey) && key === 'z') {
+                    e.preventDefault();
+                    e.shiftKey ? redo() : undo();
+                } else if ((e.ctrlKey || e.metaKey) && key === 'y') {
+                    e.preventDefault();
+                    redo();
+                } else if (key === 'b') {
+                    selectTool('brush');
+                } else if (key === 'g') {
+                    selectTool('fill');
+                } else if (key === 'e') {
+                    selectTool('eraser');
+                } else if (key === 'i') {
+                    selectTool('eyedropper');
+                }
+            });
+
+            window.addEventListener('resize', resizeCanvas);
+
+            window.addEventListener('load', () => {
+                renderRecentColors();
+                resizeCanvas();
+                updateUIState();
+            });
+        })();
+    </script>
+</body>
+</html>
