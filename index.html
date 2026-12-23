@@ -939,6 +939,60 @@
                     drawPulliDots(targetCtx, w, h);
                 }
 
+                // Visually separate drawable square area from undrawable outer margins (on screen only, not in PNG export)
+                if (applyDpr) {
+                    drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim);
+                }
+
+                targetCtx.restore();
+            }
+
+            // Draws a clear dimmed mask on undrawable margins + a subtle border on the active square canvas
+            function drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim) {
+                const isLight = state.surface === 'warm-paper';
+                targetCtx.save();
+
+                // 1. Dim undrawable outer strips if viewport is non-square
+                if (offsetX > 0.5 || offsetY > 0.5) {
+                    targetCtx.fillStyle = isLight ? 'rgba(60, 35, 25, 0.28)' : 'rgba(12, 8, 6, 0.55)';
+                    if (offsetX > 0.5) {
+                        targetCtx.fillRect(0, 0, offsetX, h);
+                        targetCtx.fillRect(offsetX + minDim, 0, w - (offsetX + minDim), h);
+                    }
+                    if (offsetY > 0.5) {
+                        targetCtx.fillRect(0, 0, w, offsetY);
+                        targetCtx.fillRect(0, offsetY + minDim, w, h - (offsetY + minDim));
+                    }
+                }
+
+                // 2. Crisp dashed frame around the active drawable square
+                const inset = 1.5;
+                targetCtx.strokeStyle = isLight ? 'rgba(92, 30, 25, 0.55)' : 'rgba(230, 194, 128, 0.55)';
+                targetCtx.lineWidth = 1.5;
+                targetCtx.setLineDash([6, 6]);
+                targetCtx.strokeRect(offsetX + inset, offsetY + inset, minDim - inset * 2, minDim - inset * 2);
+
+                // 3. Solid corner brackets for instant visual anchoring
+                targetCtx.setLineDash([]);
+                targetCtx.strokeStyle = isLight ? 'rgba(92, 30, 25, 0.85)' : 'rgba(230, 194, 128, 0.9)';
+                targetCtx.lineWidth = 2.5;
+                const corner = 16;
+                const x1 = offsetX + inset;
+                const y1 = offsetY + inset;
+                const x2 = offsetX + minDim - inset;
+                const y2 = offsetY + minDim - inset;
+
+                targetCtx.beginPath();
+                // Top-left
+                targetCtx.moveTo(x1, y1 + corner); targetCtx.lineTo(x1, y1); targetCtx.lineTo(x1 + corner, y1);
+                // Top-right
+                targetCtx.moveTo(x2 - corner, y1); targetCtx.lineTo(x2, y1); targetCtx.lineTo(x2, y1 + corner);
+                // Bottom-left
+                targetCtx.moveTo(x1, y2 - corner); targetCtx.lineTo(x1, y2); targetCtx.lineTo(x1 + corner, y2);
+                // Bottom-right
+                targetCtx.moveTo(x2 - corner, y2); targetCtx.lineTo(x2, y2); targetCtx.lineTo(x2, y2 - corner);
+                targetCtx.stroke();
+
                 targetCtx.restore();
             }
 
