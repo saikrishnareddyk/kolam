@@ -153,8 +153,9 @@
                 <span class="hidden sm:inline">Save PNG</span>
             </button>
             <!-- Mobile Sidebar Toggle -->
-            <button id="btn-toggle-sidebar" title="Toggle Tools" aria-label="Toggle tools panel" class="lg:hidden px-2.5 py-1.5 rounded-lg bg-[#352620] border border-panelBorder text-sandalwood text-xs">
+            <button id="btn-toggle-sidebar" title="Toggle Tools" aria-label="Toggle tools panel" class="px-2.5 py-1.5 rounded-lg bg-[#352620] hover:bg-[#4A332A] border border-panelBorder text-sandalwood text-xs flex items-center gap-1.5 transition">
                 <i class="fa-solid fa-sliders"></i>
+                <span class="hidden sm:inline">Tools</span>
             </button>
         </div>
     </header>
@@ -260,13 +261,15 @@
                 <h2 class="text-[11px] font-semibold uppercase tracking-wider text-sandalwood flex items-center gap-1.5">
                     <i class="fa-solid fa-braille"></i> Canvas Mode & Pulli Grid
                 </h2>
-                <div class="grid grid-cols-3 gap-1.5" id="grid-size-group" role="group" aria-label="Pulli dot grid size">
+                <div class="grid grid-cols-4 gap-1.5" id="grid-size-group" role="group" aria-label="Pulli dot grid size">
                     <button data-size="3" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">3×3</button>
                     <button data-size="5" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition">5×5</button>
                     <button data-size="7" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">7×7</button>
                     <button data-size="9" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">9×9</button>
                     <button data-size="11" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">11×11</button>
-                    <button data-size="0" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Freehand</button>
+                    <button data-size="13" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">13×13</button>
+                    <button data-size="15" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">15×15</button>
+                    <button data-size="0" class="grid-size-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">Free</button>
                 </div>
 
                 <!-- Grid Type -->
@@ -341,8 +344,8 @@
         </aside>
 
         <!-- Canvas Area -->
-        <main class="flex-1 relative flex items-center justify-center p-2 sm:p-4 lg:p-6 bg-[#140F0D] overflow-hidden">
-            <div id="canvas-wrapper" class="relative w-full h-full max-w-[780px] max-h-[780px] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-red-oxide flex items-center justify-center">
+        <main class="flex-1 relative flex items-center justify-center p-1.5 sm:p-2.5 lg:p-3 bg-[#140F0D] overflow-hidden">
+            <div id="canvas-wrapper" class="relative w-full h-full rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-red-oxide flex items-center justify-center">
                 <canvas id="kolam-canvas" class="cursor-brush" aria-label="Interactive Kolam drawing canvas"></canvas>
 
                 <!-- Corner Badge -->
@@ -365,7 +368,7 @@
          */
         (() => {
             // --- Constants ---
-            const ART_SIZE = 900; // Fixed internal square resolution for crisp painting & flood fill
+            const ART_SIZE = 1200; // High internal square resolution for large intricate Kolams
             const MAX_HISTORY = 25;
 
             // --- DOM Elements ---
@@ -1193,7 +1196,7 @@
             document.querySelectorAll('.surface-btn').forEach(btn => {
                 btn.addEventListener('click', () => {
                     state.surface = btn.dataset.surface;
-                    wrapper.className = `relative w-full h-full max-w-[780px] max-h-[780px] rounded-2xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-${state.surface} flex items-center justify-center`;
+                    wrapper.className = `relative w-full h-full rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-${state.surface} flex items-center justify-center`;
                     document.querySelectorAll('.surface-btn').forEach(b => {
                         b.className = b === btn
                             ? 'surface-btn p-2 rounded-lg border-2 border-gold text-left transition flex items-center gap-2 bg-[#352620]'
