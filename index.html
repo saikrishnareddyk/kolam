@@ -273,12 +273,15 @@
                 </div>
 
                 <!-- Grid Type -->
-                <div class="grid grid-cols-2 gap-1.5 pt-0.5" id="grid-type-group" role="group" aria-label="Pulli dot grid layout">
-                    <button data-type="square" class="grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition">
-                        Square Pulli
+                <div class="grid grid-cols-3 gap-1.5 pt-0.5" id="grid-type-group" role="group" aria-label="Pulli dot grid layout">
+                    <button data-type="square" class="grid-type-btn py-1.5 px-1 rounded-lg text-[11px] font-medium bg-terracotta border border-gold text-white transition">
+                        Square
                     </button>
-                    <button data-type="diamond" class="grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">
-                        Diamond / Rhombic
+                    <button data-type="diamond" class="grid-type-btn py-1.5 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">
+                        Diamond
+                    </button>
+                    <button data-type="idukku" title="Idukku Pulli / Sandhu Chukkala (Middle Dot)" class="grid-type-btn py-1.5 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition">
+                        Middle Dot
                     </button>
                 </div>
 
@@ -595,7 +598,7 @@
                     'eraser': 'Eraser',
                     'eyedropper': 'Pick'
                 };
-                const gridLabel = state.gridSize === 0 ? 'Freehand' : `${state.gridSize}×${state.gridSize} ${state.gridType === 'square' ? 'Square' : 'Diamond'}`;
+                const gridLabel = state.gridSize === 0 ? 'Freehand' : `${state.gridSize}×${state.gridSize} ${state.gridType === 'square' ? 'Square' : (state.gridType === 'diamond' ? 'Diamond' : 'Idukku')}`;
                 const symNames = {
                     '1': '1×',
                     'mirror-h': 'Mirror H',
@@ -650,6 +653,22 @@
                             });
                         }
                     }
+                } else if (state.gridType === 'idukku') {
+                    // Idukku Pulli / Sandhu Chukkala (Interlaced Middle Dot Grid)
+                    // Main rows have n dots, staggered middle rows have (n - 1) dots offset by half a step
+                    const vStep = step * 0.5;
+                    const totalRows = n * 2 - 1;
+                    for (let r = 0; r < totalRows; r++) {
+                        const isMiddleRow = r % 2 === 1;
+                        const rowCols = isMiddleRow ? n - 1 : n;
+                        const y = cy + (r - (totalRows - 1) / 2) * vStep;
+                        for (let c = 0; c < rowCols; c++) {
+                            state.dots.push({
+                                x: cx + (c - (rowCols - 1) / 2) * step,
+                                y
+                            });
+                        }
+                    }
                 } else {
                     const half = Math.floor(n / 2);
                     const vStep = step * 0.92;
@@ -663,6 +682,48 @@
                         }
                     }
                 }
+            }
+
+            // Visually frame the active square drawable area and dim outer undrawable margins
+            function drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim) {
+                targetCtx.save();
+
+                // Dim undrawable outer margins if viewport is rectangular
+                targetCtx.fillStyle = 'rgba(0, 0, 0, 0.38)';
+                if (offsetX > 0.5) {
+                    targetCtx.fillRect(0, 0, offsetX, h);
+                    targetCtx.fillRect(offsetX + minDim, 0, w - (offsetX + minDim), h);
+                }
+                if (offsetY > 0.5) {
+                    targetCtx.fillRect(0, 0, w, offsetY);
+                    targetCtx.fillRect(0, offsetY + minDim, w, h - (offsetY + minDim));
+                }
+
+                // Crisp dashed border around drawable square
+                const borderCol = state.surface === 'warm-paper' ? 'rgba(92, 30, 25, 0.45)' : 'rgba(230, 194, 128, 0.55)';
+                targetCtx.strokeStyle = borderCol;
+                targetCtx.lineWidth = 1.5;
+                targetCtx.setLineDash([6, 5]);
+                targetCtx.strokeRect(offsetX + 0.75, offsetY + 0.75, minDim - 1.5, minDim - 1.5);
+                targetCtx.setLineDash([]);
+
+                // Corner brackets for unmistakable visual anchor
+                const bracketLen = Math.min(20, minDim * 0.04);
+                targetCtx.strokeStyle = state.surface === 'warm-paper' ? 'rgba(92, 30, 25, 0.85)' : 'rgba(230, 194, 128, 0.9)';
+                targetCtx.lineWidth = 2.5;
+                const drawCorner = (x, y, dx, dy) => {
+                    targetCtx.beginPath();
+                    targetCtx.moveTo(x + dx * bracketLen, y);
+                    targetCtx.lineTo(x, y);
+                    targetCtx.lineTo(x, y + dy * bracketLen);
+                    targetCtx.stroke();
+                };
+                drawCorner(offsetX + 1, offsetY + 1, 1, 1);
+                drawCorner(offsetX + minDim - 1, offsetY + 1, -1, 1);
+                drawCorner(offsetX + 1, offsetY + minDim - 1, 1, -1);
+                drawCorner(offsetX + minDim - 1, offsetY + minDim - 1, -1, -1);
+
+                targetCtx.restore();
             }
 
             // Convert pointer event to ART_SIZE coordinates (0..ART_SIZE)
@@ -974,13 +1035,13 @@
                 const minDim = Math.min(w, h);
                 const offsetX = (w - minDim) / 2;
                 const offsetY = (h - minDim) / 2;
+
                 targetCtx.drawImage(artCanvas, offsetX, offsetY, minDim, minDim);
 
                 if (includeDots) {
                     drawPulliDots(targetCtx, w, h);
                 }
 
-                // Visually separate drawable square area from undrawable outer margins (on screen only, not in PNG export)
                 if (applyDpr) {
                     drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim);
                     targetCtx.restore();
@@ -988,54 +1049,112 @@
 
                 targetCtx.restore();
             }
-            // --- Procedural Kolam Generator (Cycles through 4 traditional styles) ---
+
+            // --- Auto-Generate Kolam Presets ---
             function generateSikkuKolam() {
                 saveSnapshot();
                 const cx = ART_SIZE / 2;
                 const cy = ART_SIZE / 2;
-                const effectiveGrid = state.gridSize === 0 ? 5 : state.gridSize;
-                const usable = ART_SIZE * 0.72;
-                const step = effectiveGrid > 1 ? usable / (effectiveGrid - 1) : ART_SIZE * 0.2;
-                const loopRadius = step * 0.48;
-                const petalCount = effectiveGrid >= 9 ? 3 : (effectiveGrid >= 5 ? 2 : 1);
-                const lineW = Math.max(3.5, state.lineWidth * (ART_SIZE / 600));
+                const effectiveGrid = Math.max(5, state.gridSize || 7);
+                const padding = ART_SIZE * 0.14;
+                const usable = ART_SIZE - padding * 2;
+                const step = usable / (effectiveGrid - 1);
+                const petalCount = Math.max(2, Math.floor((effectiveGrid - 1) / 2));
+                const loopRadius = step * 0.45;
                 const accentCol = state.surface === 'warm-paper' ? '#C81D25' : '#F4C430';
 
-                const strokeSetup = (color) => {
-                    artCtx.globalCompositeOperation = 'source-over';
-                    artCtx.strokeStyle = color;
-                    artCtx.lineWidth = lineW;
+                const strokeSetup = (col) => {
+                    artCtx.strokeStyle = col;
+                    artCtx.lineWidth = Math.max(4, state.lineWidth * (ART_SIZE / 600));
                     artCtx.lineCap = 'round';
                     artCtx.lineJoin = 'round';
-                    artCtx.shadowBlur = 0;
+                    artCtx.shadowColor = col;
+                    artCtx.shadowBlur = state.texture ? 3 : 0;
+                    artCtx.globalCompositeOperation = 'source-over';
                 };
 
-                const drawClosedWave = (radius, amp, freq, color, phase = 0) => {
+                const drawClosedWave = (baseR, amp, freq, col, phase = 0) => {
                     artCtx.save();
                     artCtx.translate(cx, cy);
+                    strokeSetup(col);
                     artCtx.beginPath();
-                    const totalSegs = 200;
-                    for (let i = 0; i <= totalSegs; i++) {
-                        const t = (i / totalSegs) * Math.PI * 2;
-                        const r = radius + Math.sin(t * freq + phase) * amp;
+                    const steps = 180;
+                    for (let i = 0; i <= steps; i++) {
+                        const t = (i / steps) * Math.PI * 2;
+                        const r = baseR + Math.sin(t * freq + phase) * amp;
                         const x = Math.cos(t) * r;
                         const y = Math.sin(t) * r;
                         if (i === 0) artCtx.moveTo(x, y);
                         else artCtx.lineTo(x, y);
                     }
                     artCtx.closePath();
-                    strokeSetup(color);
                     artCtx.stroke();
                     artCtx.restore();
                 };
 
-                const preset = state.kolamPresetIndex % 4;
+                const preset = state.kolamPresetIndex % 5;
                 state.kolamPresetIndex++;
 
                 let label = 'Sikku Knot';
 
                 if (preset === 0) {
-                    // 1. Classic Sikku Knot Loops
+                    // 1. Interlaced Kambi / Idukku Pulli Sikku Kolam (Inspired by attached image)
+                    label = 'Idukku Pulli Kambi Kolam';
+                    const arm = step * Math.min(2.6, Math.max(1.5, (effectiveGrid - 1) * 0.42));
+                    const loopR = step * 0.36;
+
+                    artCtx.save();
+                    artCtx.translate(cx, cy);
+                    strokeSetup(state.color);
+
+                    // 4-fold interlaced diagonal ribbons with rounded outer loops
+                    for (let i = 0; i < 4; i++) {
+                        artCtx.save();
+                        artCtx.rotate((i * Math.PI) / 2);
+
+                        // Outer figure-8 / cross loop at cardinal tip
+                        artCtx.beginPath();
+                        artCtx.moveTo(-loopR * 0.7, -arm);
+                        artCtx.bezierCurveTo(-loopR * 1.4, -arm - loopR * 1.6, loopR * 1.4, -arm - loopR * 1.6, loopR * 0.7, -arm);
+                        artCtx.bezierCurveTo(loopR * 0.2, -arm + loopR * 0.7, -loopR * 0.2, -arm + loopR * 0.7, -loopR * 0.7, -arm);
+                        artCtx.stroke();
+
+                        // Diagonal interlacing lattice strands across center
+                        artCtx.beginPath();
+                        artCtx.moveTo(-arm * 0.72, -arm * 0.2);
+                        artCtx.quadraticCurveTo(-arm * 0.15, -arm * 0.72, arm * 0.38, -arm * 0.18);
+                        artCtx.quadraticCurveTo(arm * 0.72, arm * 0.22, arm * 0.2, arm * 0.72);
+                        artCtx.stroke();
+
+                        // Secondary parallel weave
+                        artCtx.beginPath();
+                        artCtx.moveTo(-arm * 0.45, -arm * 0.45);
+                        artCtx.quadraticCurveTo(0, -arm * 0.85, arm * 0.45, -arm * 0.45);
+                        artCtx.quadraticCurveTo(arm * 0.85, 0, arm * 0.45, arm * 0.45);
+                        artCtx.stroke();
+
+                        // Corner outer petal loop
+                        artCtx.beginPath();
+                        artCtx.arc(arm * 0.56, -arm * 0.56, loopR * 0.72, -Math.PI * 0.85, Math.PI * 0.35);
+                        artCtx.stroke();
+
+                        artCtx.restore();
+                    }
+
+                    // Crisp center diamond weave
+                    strokeSetup(accentCol);
+                    const cr = step * 0.48;
+                    artCtx.beginPath();
+                    artCtx.moveTo(0, -cr);
+                    artCtx.lineTo(cr, 0);
+                    artCtx.lineTo(0, cr);
+                    artCtx.lineTo(-cr, 0);
+                    artCtx.closePath();
+                    artCtx.stroke();
+
+                    artCtx.restore();
+                } else if (preset === 1) {
+                    // 2. Classic Sikku Knot Loops
                     label = 'Sikku Knot Kolam';
                     for (let layer = petalCount; layer >= 1; layer--) {
                         const r = layer * step * 0.85;
@@ -1043,8 +1162,8 @@
                         drawClosedWave(r, loopRadius * 0.5, freq, layer === petalCount ? '#FFFFFF' : state.color);
                     }
                     drawClosedWave(step * 0.38, step * 0.14, 8, accentCol);
-                } else if (preset === 1) {
-                    // 2. Traditional Padmam (Lotus Petals)
+                } else if (preset === 2) {
+                    // 3. Traditional Padmam (Lotus Petals)
                     label = 'Padmam (Lotus) Kolam';
                     const petals = 8;
                     for (let ring = petalCount; ring >= 1; ring--) {
@@ -1066,8 +1185,8 @@
                         artCtx.restore();
                     }
                     drawClosedWave(step * 0.28, 0, 8, accentCol);
-                } else if (preset === 2) {
-                    // 3. Geometric Padikolam (Diamond Steps)
+                } else if (preset === 3) {
+                    // 4. Geometric Padikolam (Diamond Steps)
                     label = 'Padikolam (Diamond Steps)';
                     artCtx.save();
                     artCtx.translate(cx, cy);
@@ -1089,7 +1208,7 @@
                     }
                     artCtx.restore();
                 } else {
-                    // 4. Star / Natchathiram Kolam
+                    // 5. Star / Natchathiram Kolam
                     label = 'Natchathiram (Star) Kolam';
                     const points = 12;
                     for (let layer = petalCount; layer >= 1; layer--) {
@@ -1265,8 +1384,8 @@
                     state.gridType = btn.dataset.type;
                     document.querySelectorAll('.grid-type-btn').forEach(b => {
                         b.className = b === btn
-                            ? 'grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-terracotta border border-gold text-white transition'
-                            : 'grid-type-btn py-1.5 rounded-lg text-xs font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition';
+                            ? 'grid-type-btn py-1.5 px-1 rounded-lg text-[11px] font-medium bg-terracotta border border-gold text-white transition'
+                            : 'grid-type-btn py-1.5 px-1 rounded-lg text-[11px] font-medium bg-[#352620] hover:bg-[#4A332A] border border-panelBorder transition';
                     });
                     computePulliGrid();
                     render();
