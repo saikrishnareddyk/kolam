@@ -333,7 +333,7 @@
                     </button>
                     <button data-surface="maroon" class="surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]">
                         <span class="w-5 h-5 rounded-full bg-maroon border border-white/30 shrink-0"></span>
-                        <span class="text-[11px] font-medium leading-tight">Courtyard Maroon</span>
+                        <span class="text-[11px] font-medium leading-tight">Maroon</span>
                     </button>
                     <button data-surface="warm-paper" class="surface-btn p-2 rounded-lg border border-panelBorder hover:border-sandalwood text-left transition flex items-center gap-2 bg-[#352620]">
                         <span class="w-5 h-5 rounded-full bg-warm-paper border border-black/20 shrink-0"></span>
@@ -347,6 +347,23 @@
         <main class="flex-1 relative flex items-center justify-center p-1.5 sm:p-2.5 lg:p-3 bg-[#140F0D] overflow-hidden">
             <div id="canvas-wrapper" class="relative w-full h-full rounded-xl shadow-[0_20px_50px_rgba(0,0,0,0.65)] border-2 border-[#4A332A] overflow-hidden bg-red-oxide flex items-center justify-center">
                 <canvas id="kolam-canvas" class="cursor-brush" aria-label="Interactive Kolam drawing canvas"></canvas>
+
+                <!-- Floating Zoom & Pan Controls -->
+                <div class="absolute bottom-2.5 left-3 flex items-center gap-1 bg-[#231915]/90 border border-panelBorder rounded-lg p-1 shadow-lg z-10">
+                    <button id="btn-zoom-out" title="Zoom Out (-)" aria-label="Zoom out" class="w-6 h-6 rounded hover:bg-[#4A332A] text-sandalwood text-xs flex items-center justify-center transition">
+                        <i class="fa-solid fa-minus"></i>
+                    </button>
+                    <button id="btn-zoom-reset" title="Reset Zoom (0)" aria-label="Reset zoom" class="px-1.5 h-6 rounded hover:bg-[#4A332A] text-[10px] font-mono text-[#F5EFE6] transition min-w-[40px]">
+                        100%
+                    </button>
+                    <button id="btn-zoom-in" title="Zoom In (+)" aria-label="Zoom in" class="w-6 h-6 rounded hover:bg-[#4A332A] text-sandalwood text-xs flex items-center justify-center transition">
+                        <i class="fa-solid fa-plus"></i>
+                    </button>
+                    <div class="w-px h-4 bg-panelBorder mx-0.5"></div>
+                    <button id="btn-pan-toggle" title="Pan Tool (Space+Drag)" aria-label="Toggle pan tool" class="w-6 h-6 rounded hover:bg-[#4A332A] text-[#E0D3C5] text-xs flex items-center justify-center transition">
+                        <i class="fa-solid fa-hand"></i>
+                    </button>
+                </div>
 
                 <!-- Corner Badge -->
                 <div class="pointer-events-none absolute bottom-2.5 right-3 text-[10px] tracking-wider uppercase text-white/45 font-medium" id="canvas-status-badge">
@@ -390,7 +407,10 @@
             const btnSave = document.getElementById('btn-save');
             const btnAutoSikku = document.getElementById('btn-auto-sikku');
             const btnToggleSidebar = document.getElementById('btn-toggle-sidebar');
-
+            const btnZoomIn = document.getElementById('btn-zoom-in');
+            const btnZoomOut = document.getElementById('btn-zoom-out');
+            const btnZoomReset = document.getElementById('btn-zoom-reset');
+            const btnPanToggle = document.getElementById('btn-pan-toggle');
             const toggleDots = document.getElementById('toggle-dots');
             const toggleSnap = document.getElementById('toggle-snap');
             const toggleExportDots = document.getElementById('toggle-export-dots');
@@ -424,6 +444,16 @@
                 lastPoint: null,
                 undoStack: [],        // Array of ImageData snapshots
                 redoStack: [],
+
+                // Zoom & Pan state
+                zoom: 1,
+                panX: 0,
+                panY: 0,
+                isPanning: false,
+                panMode: false,
+                panStartX: 0,
+                panStartY: 0,
+                kolamPresetIndex: 0,  // Cycles through multiple auto-generated Kolams
 
                 // Display canvas metrics
                 width: 600,
@@ -659,14 +689,15 @@
                         dy = closest.y;
                     }
                 }
-
-                // Map display square onto ART_SIZE x ART_SIZE centered
+                // Map display square onto ART_SIZE x ART_SIZE centered (accounting for zoom & pan)
                 const minDim = Math.min(state.width, state.height);
+                const viewX = (dx - state.width / 2 - state.panX) / state.zoom + state.width / 2;
+                const viewY = (dy - state.height / 2 - state.panY) / state.zoom + state.height / 2;
                 const offsetX = (state.width - minDim) / 2;
                 const offsetY = (state.height - minDim) / 2;
                 return {
-                    x: ((dx - offsetX) / minDim) * ART_SIZE,
-                    y: ((dy - offsetY) / minDim) * ART_SIZE
+                    x: ((viewX - offsetX) / minDim) * ART_SIZE,
+                    y: ((viewY - offsetY) / minDim) * ART_SIZE
                 };
             }
 
@@ -932,6 +963,13 @@
 
                 drawBackground(targetCtx, w, h);
 
+                if (applyDpr) {
+                    targetCtx.save();
+                    targetCtx.translate(w / 2 + state.panX, h / 2 + state.panY);
+                    targetCtx.scale(state.zoom, state.zoom);
+                    targetCtx.translate(-w / 2, -h / 2);
+                }
+
                 // Composite offscreen artwork layer centered & crisp
                 const minDim = Math.min(w, h);
                 const offsetX = (w - minDim) / 2;
@@ -945,61 +983,12 @@
                 // Visually separate drawable square area from undrawable outer margins (on screen only, not in PNG export)
                 if (applyDpr) {
                     drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim);
+                    targetCtx.restore();
                 }
 
                 targetCtx.restore();
             }
-
-            // Draws a clear dimmed mask on undrawable margins + a subtle border on the active square canvas
-            function drawDrawableBounds(targetCtx, w, h, offsetX, offsetY, minDim) {
-                const isLight = state.surface === 'warm-paper';
-                targetCtx.save();
-
-                // 1. Dim undrawable outer strips if viewport is non-square
-                if (offsetX > 0.5 || offsetY > 0.5) {
-                    targetCtx.fillStyle = isLight ? 'rgba(60, 35, 25, 0.28)' : 'rgba(12, 8, 6, 0.55)';
-                    if (offsetX > 0.5) {
-                        targetCtx.fillRect(0, 0, offsetX, h);
-                        targetCtx.fillRect(offsetX + minDim, 0, w - (offsetX + minDim), h);
-                    }
-                    if (offsetY > 0.5) {
-                        targetCtx.fillRect(0, 0, w, offsetY);
-                        targetCtx.fillRect(0, offsetY + minDim, w, h - (offsetY + minDim));
-                    }
-                }
-
-                // 2. Crisp dashed frame around the active drawable square
-                const inset = 1.5;
-                targetCtx.strokeStyle = isLight ? 'rgba(92, 30, 25, 0.55)' : 'rgba(230, 194, 128, 0.55)';
-                targetCtx.lineWidth = 1.5;
-                targetCtx.setLineDash([6, 6]);
-                targetCtx.strokeRect(offsetX + inset, offsetY + inset, minDim - inset * 2, minDim - inset * 2);
-
-                // 3. Solid corner brackets for instant visual anchoring
-                targetCtx.setLineDash([]);
-                targetCtx.strokeStyle = isLight ? 'rgba(92, 30, 25, 0.85)' : 'rgba(230, 194, 128, 0.9)';
-                targetCtx.lineWidth = 2.5;
-                const corner = 16;
-                const x1 = offsetX + inset;
-                const y1 = offsetY + inset;
-                const x2 = offsetX + minDim - inset;
-                const y2 = offsetY + minDim - inset;
-
-                targetCtx.beginPath();
-                // Top-left
-                targetCtx.moveTo(x1, y1 + corner); targetCtx.lineTo(x1, y1); targetCtx.lineTo(x1 + corner, y1);
-                // Top-right
-                targetCtx.moveTo(x2 - corner, y1); targetCtx.lineTo(x2, y1); targetCtx.lineTo(x2, y1 + corner);
-                // Bottom-left
-                targetCtx.moveTo(x1, y2 - corner); targetCtx.lineTo(x1, y2); targetCtx.lineTo(x1 + corner, y2);
-                // Bottom-right
-                targetCtx.moveTo(x2 - corner, y2); targetCtx.lineTo(x2, y2); targetCtx.lineTo(x2, y2 - corner);
-                targetCtx.stroke();
-
-                targetCtx.restore();
-            }
-
-            // --- Procedural Sikku Kolam Generator ---
+            // --- Procedural Kolam Generator (Cycles through 4 traditional styles) ---
             function generateSikkuKolam() {
                 saveSnapshot();
                 const cx = ART_SIZE / 2;
@@ -1010,50 +999,148 @@
                 const loopRadius = step * 0.48;
                 const petalCount = effectiveGrid >= 9 ? 3 : (effectiveGrid >= 5 ? 2 : 1);
                 const lineW = Math.max(3.5, state.lineWidth * (ART_SIZE / 600));
+                const accentCol = state.surface === 'warm-paper' ? '#C81D25' : '#F4C430';
 
-                const drawClosedWave = (radius, amp, freq, folds, color) => {
+                const strokeSetup = (color) => {
+                    artCtx.globalCompositeOperation = 'source-over';
+                    artCtx.strokeStyle = color;
+                    artCtx.lineWidth = lineW;
+                    artCtx.lineCap = 'round';
+                    artCtx.lineJoin = 'round';
+                    artCtx.shadowBlur = 0;
+                };
+
+                const drawClosedWave = (radius, amp, freq, color, phase = 0) => {
                     artCtx.save();
                     artCtx.translate(cx, cy);
                     artCtx.beginPath();
-                    const totalSegs = 180;
+                    const totalSegs = 200;
                     for (let i = 0; i <= totalSegs; i++) {
                         const t = (i / totalSegs) * Math.PI * 2;
-                        const r = radius + Math.sin(t * freq) * amp;
+                        const r = radius + Math.sin(t * freq + phase) * amp;
                         const x = Math.cos(t) * r;
                         const y = Math.sin(t) * r;
                         if (i === 0) artCtx.moveTo(x, y);
                         else artCtx.lineTo(x, y);
                     }
                     artCtx.closePath();
-                    artCtx.globalCompositeOperation = 'source-over';
-                    artCtx.strokeStyle = color;
-                    artCtx.lineWidth = lineW;
-                    artCtx.lineCap = 'round';
-                    artCtx.lineJoin = 'round';
-                    artCtx.shadowBlur = 0; // Crisp edges for clean Flood Fill!
+                    strokeSetup(color);
                     artCtx.stroke();
                     artCtx.restore();
                 };
 
-                for (let layer = petalCount; layer >= 1; layer--) {
-                    const r = layer * step * 0.85;
-                    const freq = state.gridType === 'diamond' ? 4 * layer : 8;
-                    const col = layer === petalCount ? '#FFFFFF' : state.color;
-                    drawClosedWave(r, loopRadius * 0.5, freq, 8, col);
-                }
+                const preset = state.kolamPresetIndex % 4;
+                state.kolamPresetIndex++;
 
-                // Inner center star loop
-                const centerCol = state.surface === 'warm-paper' ? '#C81D25' : '#F4C430';
-                drawClosedWave(step * 0.38, step * 0.14, 8, 8, centerCol);
+                let label = 'Sikku Knot';
+
+                if (preset === 0) {
+                    // 1. Classic Sikku Knot Loops
+                    label = 'Sikku Knot Kolam';
+                    for (let layer = petalCount; layer >= 1; layer--) {
+                        const r = layer * step * 0.85;
+                        const freq = state.gridType === 'diamond' ? 4 * layer : 8;
+                        drawClosedWave(r, loopRadius * 0.5, freq, layer === petalCount ? '#FFFFFF' : state.color);
+                    }
+                    drawClosedWave(step * 0.38, step * 0.14, 8, accentCol);
+                } else if (preset === 1) {
+                    // 2. Traditional Padmam (Lotus Petals)
+                    label = 'Padmam (Lotus) Kolam';
+                    const petals = 8;
+                    for (let ring = petalCount; ring >= 1; ring--) {
+                        const outerR = ring * step * 1.15;
+                        const innerR = outerR * 0.45;
+                        artCtx.save();
+                        artCtx.translate(cx, cy);
+                        strokeSetup(ring % 2 === 1 ? '#FFFFFF' : state.color);
+                        for (let i = 0; i < petals; i++) {
+                            artCtx.save();
+                            artCtx.rotate((i * Math.PI * 2) / petals + (ring % 2 === 0 ? Math.PI / petals : 0));
+                            artCtx.beginPath();
+                            artCtx.moveTo(0, -innerR);
+                            artCtx.quadraticCurveTo(outerR * 0.38, -outerR * 0.72, 0, -outerR);
+                            artCtx.quadraticCurveTo(-outerR * 0.38, -outerR * 0.72, 0, -innerR);
+                            artCtx.stroke();
+                            artCtx.restore();
+                        }
+                        artCtx.restore();
+                    }
+                    drawClosedWave(step * 0.28, 0, 8, accentCol);
+                } else if (preset === 2) {
+                    // 3. Geometric Padikolam (Diamond Steps)
+                    label = 'Padikolam (Diamond Steps)';
+                    artCtx.save();
+                    artCtx.translate(cx, cy);
+                    for (let layer = petalCount + 1; layer >= 1; layer--) {
+                        const r = layer * step * 0.72;
+                        strokeSetup(layer % 2 === 0 ? '#FFFFFF' : state.color);
+                        artCtx.beginPath();
+                        artCtx.moveTo(0, -r);
+                        artCtx.lineTo(r, 0);
+                        artCtx.lineTo(0, r);
+                        artCtx.lineTo(-r, 0);
+                        artCtx.closePath();
+                        artCtx.stroke();
+
+                        // Rotating inner square for interlaced look
+                        const sr = r * 0.72;
+                        strokeSetup(layer === 1 ? accentCol : (layer % 2 === 0 ? state.color : '#FFFFFF'));
+                        artCtx.strokeRect(-sr, -sr, sr * 2, sr * 2);
+                    }
+                    artCtx.restore();
+                } else {
+                    // 4. Star / Natchathiram Kolam
+                    label = 'Natchathiram (Star) Kolam';
+                    const points = 12;
+                    for (let layer = petalCount; layer >= 1; layer--) {
+                        const outer = layer * step * 1.1;
+                        const inner = outer * 0.55;
+                        artCtx.save();
+                        artCtx.translate(cx, cy);
+                        strokeSetup(layer === petalCount ? '#FFFFFF' : state.color);
+                        artCtx.beginPath();
+                        for (let i = 0; i <= points * 2; i++) {
+                            const angle = (i * Math.PI) / points - Math.PI / 2;
+                            const rad = i % 2 === 0 ? outer : inner;
+                            const x = Math.cos(angle) * rad;
+                            const y = Math.sin(angle) * rad;
+                            if (i === 0) artCtx.moveTo(x, y);
+                            else artCtx.lineTo(x, y);
+                        }
+                        artCtx.closePath();
+                        artCtx.stroke();
+                        artCtx.restore();
+                    }
+                    drawClosedWave(step * 0.35, step * 0.12, 12, accentCol, Math.PI / 12);
+                }
 
                 render();
                 updateUIState();
-                showToast('Generated Sikku Kolam! Try the Fill tool inside loops.');
+                showToast(`Generated ${label}! Click again for more styles.`);
+            }
+
+            // --- Zoom & Pan Helpers ---
+            function setZoom(newZoom) {
+                state.zoom = Math.max(1, Math.min(3, newZoom));
+                if (state.zoom === 1) {
+                    state.panX = 0;
+                    state.panY = 0;
+                }
+                btnZoomReset.textContent = `${Math.round(state.zoom * 100)}%`;
+                render();
             }
 
             // --- Pointer & Touch Events ---
             function handlePointerDown(e) {
                 if (e.cancelable) e.preventDefault();
+                if (state.panMode || e.button === 1) {
+                    const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+                    state.isPanning = true;
+                    state.panStartX = clientX - state.panX;
+                    state.panStartY = clientY - state.panY;
+                    return;
+                }
                 const pt = getArtPos(e);
 
                 if (state.tool === 'eyedropper') {
@@ -1076,6 +1163,15 @@
             }
 
             function handlePointerMove(e) {
+                if (state.isPanning) {
+                    if (e.cancelable) e.preventDefault();
+                    const clientX = e.touches && e.touches.length > 0 ? e.touches[0].clientX : e.clientX;
+                    const clientY = e.touches && e.touches.length > 0 ? e.touches[0].clientY : e.clientY;
+                    state.panX = clientX - state.panStartX;
+                    state.panY = clientY - state.panStartY;
+                    render();
+                    return;
+                }
                 if (!state.isDrawing || !state.lastPoint) return;
                 if (e.cancelable) e.preventDefault();
 
@@ -1088,6 +1184,10 @@
             }
 
             function handlePointerUp(e) {
+                if (state.isPanning) {
+                    state.isPanning = false;
+                    return;
+                }
                 if (!state.isDrawing) return;
                 if (e && e.cancelable) e.preventDefault();
                 state.isDrawing = false;
@@ -1222,6 +1322,21 @@
             btnClear.addEventListener('click', clearCanvas);
             btnSave.addEventListener('click', saveAsPNG);
             btnAutoSikku.addEventListener('click', generateSikkuKolam);
+            btnZoomIn.addEventListener('click', () => setZoom(state.zoom + 0.25));
+            btnZoomOut.addEventListener('click', () => setZoom(state.zoom - 0.25));
+            btnZoomReset.addEventListener('click', () => setZoom(1));
+            btnPanToggle.addEventListener('click', () => {
+                state.panMode = !state.panMode;
+                btnPanToggle.className = state.panMode
+                    ? 'w-6 h-6 rounded bg-terracotta border border-gold text-white text-xs flex items-center justify-center transition'
+                    : 'w-6 h-6 rounded hover:bg-[#4A332A] text-[#E0D3C5] text-xs flex items-center justify-center transition';
+                canvas.style.cursor = state.panMode ? 'grab' : '';
+            });
+            canvas.addEventListener('wheel', (e) => {
+                e.preventDefault();
+                const delta = e.deltaY < 0 ? 0.15 : -0.15;
+                setZoom(state.zoom + delta);
+            }, { passive: false });
             btnToggleSidebar.addEventListener('click', () => {
                 sidebar.classList.toggle('hidden');
                 setTimeout(resizeCanvas, 50);
