@@ -352,24 +352,24 @@
                 <canvas id="kolam-canvas" class="cursor-brush" aria-label="Interactive Kolam drawing canvas"></canvas>
 
                 <!-- Floating Zoom & Pan Controls -->
-                <div class="absolute bottom-2.5 left-3 flex items-center gap-1 bg-[#231915]/90 border border-panelBorder rounded-lg p-1 shadow-lg z-10">
-                    <button id="btn-zoom-out" title="Zoom Out (-)" aria-label="Zoom out" class="w-6 h-6 rounded hover:bg-[#4A332A] text-sandalwood text-xs flex items-center justify-center transition">
+                <div class="absolute top-2.5 left-2.5 sm:top-auto sm:bottom-2.5 sm:left-3 flex items-center gap-1 bg-[#231915]/95 backdrop-blur-sm border border-gold/40 rounded-lg p-1 shadow-xl z-30">
+                    <button id="btn-zoom-out" title="Zoom Out (-)" aria-label="Zoom out" class="w-8 h-8 sm:w-7 sm:h-7 rounded hover:bg-[#4A332A] active:bg-terracotta text-sandalwood text-xs flex items-center justify-center transition">
                         <i class="fa-solid fa-minus"></i>
                     </button>
-                    <button id="btn-zoom-reset" title="Reset Zoom (0)" aria-label="Reset zoom" class="px-1.5 h-6 rounded hover:bg-[#4A332A] text-[10px] font-mono text-[#F5EFE6] transition min-w-[40px]">
+                    <button id="btn-zoom-reset" title="Reset Zoom (0)" aria-label="Reset zoom" class="px-1.5 h-8 sm:h-7 rounded hover:bg-[#4A332A] text-[11px] font-mono text-[#F5EFE6] transition min-w-[44px]">
                         100%
                     </button>
-                    <button id="btn-zoom-in" title="Zoom In (+)" aria-label="Zoom in" class="w-6 h-6 rounded hover:bg-[#4A332A] text-sandalwood text-xs flex items-center justify-center transition">
+                    <button id="btn-zoom-in" title="Zoom In (+)" aria-label="Zoom in" class="w-8 h-8 sm:w-7 sm:h-7 rounded hover:bg-[#4A332A] active:bg-terracotta text-sandalwood text-xs flex items-center justify-center transition">
                         <i class="fa-solid fa-plus"></i>
                     </button>
                     <div class="w-px h-4 bg-panelBorder mx-0.5"></div>
-                    <button id="btn-pan-toggle" title="Pan Tool (Space+Drag)" aria-label="Toggle pan tool" class="w-6 h-6 rounded hover:bg-[#4A332A] text-[#E0D3C5] text-xs flex items-center justify-center transition">
+                    <button id="btn-pan-toggle" title="Pan Tool (Space+Drag)" aria-label="Toggle pan tool" class="w-8 h-8 sm:w-7 sm:h-7 rounded hover:bg-[#4A332A] active:bg-terracotta text-[#E0D3C5] text-xs flex items-center justify-center transition">
                         <i class="fa-solid fa-hand"></i>
                     </button>
                 </div>
 
                 <!-- Corner Badge -->
-                <div class="pointer-events-none absolute bottom-2.5 right-3 text-[10px] tracking-wider uppercase text-white/45 font-medium" id="canvas-status-badge">
+                <div class="pointer-events-none absolute bottom-2 right-2.5 text-[10px] tracking-wider uppercase text-white/45 font-medium hidden sm:block" id="canvas-status-badge">
                     Brush • 5×5 Square • 4-Fold
                 </div>
             </div>
